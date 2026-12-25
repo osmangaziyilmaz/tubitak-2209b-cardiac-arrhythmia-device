@@ -1,0 +1,16 @@
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+.DS_Store
+~$*
+# Hasta/sensör kayıtları ve günlükler
+arsiv/
+loglar/
+*.csv
+*.log
+# MIT-BIH ham verisi
+*.dat
+*.hea
+*.atr

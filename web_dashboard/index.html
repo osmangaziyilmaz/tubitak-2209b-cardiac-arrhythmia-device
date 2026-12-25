@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kardiyak Aritmi Cihazı - Sisteme Giriş</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* --- GLOBAL STYLES --- */
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8f9fa; margin: 0; padding: 0; color: #1d1d1f; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; } 
+        .hidden { display: none !important; }
+
+        /* --- LOGIN SCREEN & CAPTCHA STYLES --- */
+        #login-view { display: flex; align-items: center; justify-content: center; height: 100vh; background-color: #e9ecef; }
+        .login-card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .login-card h2 { margin-top: 0; margin-bottom: 8px; color: #333; }
+        .login-card p { color: #666; margin-bottom: 24px; font-size: 0.95rem; }
+        .role-selector { display: flex; justify-content: center; gap: 10px; margin-bottom: 24px; }
+        .role-btn { flex: 1; padding: 12px; border: 2px solid #e0e0e0; background: white; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; color: #555; }
+        .role-btn.active { background: #1d1d1f; color: white; border-color: #1d1d1f; }
+        .login-input { width: 100%; padding: 14px; margin-bottom: 16px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 1rem; background: #f8f9fa; transition: border-color 0.2s; }
+        .login-input:focus { outline: none; border-color: #1d1d1f; background: white; }
+        .login-submit { width: 100%; padding: 14px; background: #007bff; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 8px; }
+        .login-submit:hover { background: #0056b3; }
+        .error-msg { color: #dc3545; font-size: 0.9rem; margin-bottom: 16px; min-height: 20px; font-weight: 500; }
+        
+        .captcha-container { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px; }
+        #captchaCanvas { border: 1px solid #ccc; border-radius: 8px; background-color: #fff; letter-spacing: 2px; }
+        .captcha-refresh { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #666; transition: 0.2s; padding: 0; }
+        .captcha-refresh:hover { color: #1d1d1f; transform: rotate(45deg); }
+
+        /* --- DASHBOARD SIDE-BY-SIDE LAYOUT --- */
+        .dashboard-layout { display: flex; flex-wrap: wrap; gap: 24px; }
+        .left-panel { flex: 1; min-width: 320px; max-width: 400px; }
+        .right-panel { flex: 2; min-width: 500px; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
+
+        /* --- DASHBOARD HEADER --- */
+        .header-container { margin-bottom: 24px; position: relative; }
+        .patient-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; cursor: pointer; }
+        .patient-header h2 { margin: 0 0 4px 0; font-size: 1.25rem; }
+        .patient-header p { margin: 0; font-size: 1rem; color: #555; }
+        .dropdown-menu { position: absolute; top: 100%; left: 0; width: 100%; background: white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; list-style: none; padding: 0; margin: 8px 0 0 0; z-index: 100; }
+        .dropdown-menu li { padding: 16px; border-bottom: 1px solid #eee; cursor: pointer; font-weight: 500; }
+        .dropdown-menu li:hover { background-color: #f1f3f5; }
+
+        /* --- SENSOR CARDS GRID --- */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .card { background: white; border-radius: 12px; padding: 16px; height: 120px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; border: 2px solid transparent; box-sizing: border-box; }
+        
+        /* ONLY EKG IS CLICKABLE NOW */
+        .clickable-card { cursor: pointer; transition: transform 0.1s; }
+        .clickable-card:hover { border-color: #ddd; }
+        .clickable-card:active { transform: scale(0.98); }
+        
+        .card-title { font-weight: bold; font-size: 0.9rem; color: #333; }
+        .card-data { display: flex; align-items: baseline; gap: 4px; }
+        .card-val { font-size: 1.8rem; font-weight: bold; margin: 0; }
+        .card-unit { font-size: 0.9rem; color: #666; }
+        .card.centered { grid-column: 1 / -1; justify-self: center; width: calc(50% - 8px); }
+
+        /* --- MASTER GRAPH CONTROLS --- */
+        .master-graph-title { font-size: 1.1rem; font-weight: bold; margin: 0; color: #333; }
+        .combined-chart-container { flex: 1; position: relative; min-height: 400px; width: 100%; }
+        .checkbox-group { display: flex; justify-content: center; gap: 20px; margin-top: 20px; flex-wrap: wrap; padding: 16px; background: #f8f9fa; border-radius: 8px; }
+        .checkbox-label { display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; font-size: 0.95rem; }
+        .checkbox-label input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+
+        /* --- REUSABLE FILTER BUTTONS --- */
+        .filter-group { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; margin-top: 12px; }
+        .filter-btn { border: 1px solid #ccc; background: white; padding: 6px 16px; border-radius: 20px; cursor: pointer; font-weight: 500; transition: 0.2s; font-size: 0.9rem; }
+        .filter-btn.active { background: #1d1d1f; color: white; border-color: #1d1d1f; }
+        
+        /* EKLE BUTONU */
+        .ekle-btn { background: #28a745; color: white; border: none; border-radius: 6px; padding: 4px 12px; font-size: 0.8rem; cursor: pointer; transition: 0.2s; font-weight: bold;}
+        .ekle-btn:hover { background: #218838; }
+
+        /* --- DATA TABLE STYLES --- */
+        .view-toggle-container { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 12px; }
+        .view-btn-group { display: flex; background: #e9ecef; border-radius: 8px; padding: 4px; }
+        .view-btn { background: transparent; border: none; padding: 6px 16px; border-radius: 6px; font-weight: bold; font-size: 0.9rem; cursor: pointer; color: #555; transition: 0.2s; }
+        .view-btn.active { background: #fff; color: #1d1d1f; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        
+        .data-table-container { flex: 1; width: 100%; max-height: 400px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 8px; background: white; }
+        .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
+        .data-table th, .data-table td { padding: 12px 16px; border-bottom: 1px solid #dee2e6; }
+        .data-table th { background-color: #f8f9fa; position: sticky; top: 0; z-index: 10; font-weight: bold; color: #495057; border-bottom: 2px solid #dee2e6; }
+        .data-table tbody tr:hover { background-color: #f1f3f5; }
+        .data-table tbody td { color: #333; font-variant-numeric: tabular-nums; }
+
+        /* --- DETAIL SCREEN & GRAPH --- */
+        .top-app-bar { display: flex; align-items: center; padding: 16px 0; margin-bottom: 24px; }
+        .back-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; margin-right: 16px; padding: 0; }
+        .detail-content { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        
+        .detail-chart-container { position: relative; height: 400px; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6; }
+        
+        /* --- STANDARD EKG PAPER BACKGROUND --- */
+        .ekg-bg { 
+            background-color: #fffafb; 
+            background-image: 
+                linear-gradient(rgba(255, 99, 132, 0.6) 1px, transparent 1px), 
+                linear-gradient(90deg, rgba(255, 99, 132, 0.6) 1px, transparent 1px),
+                linear-gradient(rgba(255, 99, 132, 0.25) 1px, transparent 1px), 
+                linear-gradient(90deg, rgba(255, 99, 132, 0.25) 1px, transparent 1px); 
+            background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px; 
+            background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+        }
+
+        .x-axis-html-label { text-align: center; font-weight: 500; color: #666; font-size: 0.9rem; margin-top: 12px; }
+        
+        /* DUAL MODE EKG CONTROLS */
+        .ekg-control-panel { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 16px; padding: 12px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef; }
+        .ekg-history-select { padding: 8px; border-radius: 6px; border: 1px solid #ccc; font-size: 0.95rem; min-width: 250px; outline: none; }
+    </style>
+</head>
+<body>
+
+<div id="login-view">
+    <div class="login-card">
+        <h2>Sisteme Giriş</h2>
+        <p>Lütfen kullanıcı tipinizi seçin ve giriş yapın.</p>
+        
+        <div class="role-selector">
+            <button class="role-btn active" id="btn-doktor" onclick="setRole('doktor')">Hekim Girişi</button>
+            <button class="role-btn" id="btn-hasta" onclick="setRole('hasta')">Hasta Girişi</button>
+        </div>
+
+        <div id="error-message" class="error-msg"></div>
+
+        <input type="email" id="username" class="login-input" placeholder="E-posta" autocomplete="off">
+        <input type="password" id="password" class="login-input" placeholder="Şifre">
+        
+        <div class="captcha-container">
+            <canvas id="captchaCanvas" width="160" height="50"></canvas>
+            <button class="captcha-refresh" onclick="drawCaptcha()" title="Kodu Yenile">↻</button>
+        </div>
+        <input type="text" id="captchaInput" class="login-input" placeholder="Güvenlik kodunu giriniz" autocomplete="off" style="text-align: center; letter-spacing: 2px;">
+        
+        <button class="login-submit" onclick="attemptLogin()">Giriş Yap</button>
+    </div>
+</div>
+
+<div id="main-app" class="container hidden">
+    <div id="dashboard-view" class="dashboard-layout">
+        
+        <div class="left-panel">
+            <div class="header-container">
+                <div class="patient-header" onclick="toggleDropdown()">
+                    <div>
+                        <h2 id="display-name">HASTA ADI: MEHMET YILMAZ</h2>
+                        <p id="display-details">YAŞI: 54 | CİNSİYET: ERKEK</p>
+                    </div>
+                    <div id="dropdown-arrow" style="font-size: 1.5rem;">▼</div>
+                </div>
+                <ul id="dropdown" class="dropdown-menu hidden"></ul>
+            </div>
+
+            <div class="grid">
+                <div class="card clickable-card" onclick="openDetail('EKG')">
+                    <div class="card-title">EKG</div>
+                    <div class="card-data"><p class="card-val" id="card-ekg-val">--</p><span class="card-unit">mV</span></div>
+                </div>
+                
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div class="card-title">TANSİYON</div>
+                        <button class="ekle-btn" onclick="openTansiyonModal(event)">Ekle</button>
+                    </div>
+                    <div class="card-data"><p class="card-val" id="card-tansiyon-val">--/--</p><span class="card-unit">mmHg</span></div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">SPO2 YÜZDESİ</div>
+                    <div class="card-data"><p class="card-val">--</p><span class="card-unit">%</span></div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">SOLUNUM HIZI</div>
+                    <div class="card-data"><p class="card-val">--</p><span class="card-unit">Nefes/dk</span></div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">ARİTMİ DURUMU</div>
+                    <div class="card-data"><p class="card-val" style="font-size:1.4rem;">YÜKLENİYOR...</p></div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">CİLT İLETKENLİĞİ</div>
+                    <div class="card-data"><p class="card-val">--</p><span class="card-unit">μS</span></div>
+                </div>
+                
+                <div class="card centered">
+                    <div class="card-title">NABIZ</div>
+                    <div class="card-data"><p class="card-val">--</p><span class="card-unit">BPM</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="view-toggle-container">
+                <h3 class="master-graph-title">Genel Durum Trendi (Dakika Bazlı)</h3>
+                <div class="view-btn-group">
+                    <button id="btn-view-graph" class="view-btn active" onclick="switchMainView('graph')">Grafik Görünümü</button>
+                    <button id="btn-view-table" class="view-btn" onclick="switchMainView('table')">Tablo Görünümü</button>
+                </div>
+            </div>
+
+            <div class="filter-group" id="master-time-filters">
+                <button class="filter-btn" id="mbtn-day" onclick="updateMasterGraph('day')">Gün</button>
+                <button class="filter-btn active" id="mbtn-week" onclick="updateMasterGraph('week')">Hafta</button>
+                <button class="filter-btn" id="mbtn-month" onclick="updateMasterGraph('month')">Ay</button>
+            </div>
+
+            <div id="master-graph-wrapper" class="combined-chart-container">
+                <canvas id="masterChart"></canvas>
+            </div>
+
+            <div id="master-table-wrapper" class="data-table-container hidden">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Zaman</th>
+                            <th class="col-tansiyon">Tansiyon (mmHg)</th>
+                            <th class="col-spo2">SpO2 (%)</th>
+                            <th class="col-solunum">Solunum (dk)</th>
+                            <th class="col-cilt">GSR (μS)</th>
+                            <th class="col-nabiz">Nabız (BPM)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="master-table-body">
+                        </tbody>
+                </table>
+            </div>
+            
+            <div class="checkbox-group">
+                <div style="display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; width: 100%;">
+                    <label class="checkbox-label" style="color: rgba(255, 99, 132, 1);">
+                        <input type="checkbox" id="chk-tansiyon" checked onchange="toggleMasterDataset('TANSİYON', this.checked)"> Tansiyon
+                    </label>
+                    <label class="checkbox-label" style="color: rgba(0, 188, 212, 1);">
+                        <input type="checkbox" id="chk-spo2" checked onchange="toggleMasterDataset('SPO2', this.checked)"> SpO2
+                    </label>
+                    <label class="checkbox-label" style="color: rgba(76, 175, 80, 1);">
+                        <input type="checkbox" id="chk-solunum" checked onchange="toggleMasterDataset('SOLUNUM', this.checked)"> Solunum
+                    </label>
+                    <label class="checkbox-label" style="color: rgba(255, 152, 0, 1);">
+                        <input type="checkbox" id="chk-cilt" checked onchange="toggleMasterDataset('CILT', this.checked)"> GSR
+                    </label>
+                    <label class="checkbox-label" style="color: rgba(156, 39, 176, 1);">
+                        <input type="checkbox" id="chk-nabiz" checked onchange="toggleMasterDataset('NABIZ', this.checked)"> Nabız
+                    </label>
+                </div>
+                
+                <div id="graph-only-controls" style="width: 100%; border-top: 1px solid #dee2e6; margin-top: 12px; padding-top: 12px; display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;">
+                    <label class="checkbox-label" style="color: #495057;">
+                        <input type="checkbox" checked onchange="toggleInterpolation(this.checked)"> Çizgileri Göster
+                    </label>
+                    <label class="checkbox-label" style="color: #495057;">
+                        <input type="checkbox" checked onchange="toggleSpanGaps(this.checked)"> Boşlukları Birleştir
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="detail-view" class="hidden">
+        <div class="top-app-bar">
+            <button class="back-btn" onclick="goBack()">← Geri Dön</button>
+            <h2 id="detail-title" style="margin:0;">Başlık</h2>
+        </div>
+        
+        <div class="detail-content">
+            <div id="graph-ui" class="hidden">
+                
+                <div id="ekg-controls" class="ekg-control-panel hidden">
+                    <button class="filter-btn active" id="btn-live-ekg" onclick="switchToLiveEkg()" style="margin:0; font-weight: bold;">🔴 Canlı Yayın</button>
+                    <div style="border-left: 2px solid #ccc; height: 24px;"></div>
+                    <select id="ekg-history-dropdown" class="ekg-history-select" onchange="loadHistoricalEkg(this.value)">
+                        <option value="">Geçmiş Bir Kayıt Seçin (Yükleniyor...)</option>
+                    </select>
+                </div>
+
+                <div class="detail-chart-container" id="chart-wrapper">
+                    <div style="width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden;">
+                        <div id="canvas-inner-wrapper" style="position: relative; height: 100%; width: 100%;">
+                            <canvas id="detailChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="ekg-x-label" class="x-axis-html-label hidden">
+                    Zaman (Geçmiş EKG'de sağa doğru kaydırabilirsiniz)
+                </div>
+            </div>
+            
+            <div id="default-ui">
+                <p>Bu alan <strong id="detail-text"></strong> verileri için ayrılmıştır.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="tansiyonModal" class="hidden" style="position:fixed; background:rgba(0,0,0,0.6); top:0; left:0; width:100%; height:100%; z-index: 1000; display: flex; align-items: center; justify-content: center;">
+    <div style="background:white; padding: 24px; border-radius: 12px; width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+        <h3 style="margin-top: 0;">Tansiyon Ekle</h3>
+        
+        <label style="font-weight: 500; font-size: 0.9rem;">Büyük Tansiyon (Sistolik):</label>
+        <input type="number" id="sistolikInput" placeholder="120" class="login-input" style="margin-top: 4px; margin-bottom: 16px;">
+        
+        <label style="font-weight: 500; font-size: 0.9rem;">Küçük Tansiyon (Diastolik):</label>
+        <input type="number" id="diastolikInput" placeholder="80" class="login-input" style="margin-top: 4px; margin-bottom: 24px;">
+        
+        <div style="display: flex; gap: 10px;">
+            <button onclick="saveTansiyon()" class="login-submit" style="margin-top: 0; flex: 2;">Kaydet</button>
+            <button onclick="closeTansiyonModal()" class="login-submit" style="margin-top: 0; flex: 1; background: #6c757d;">İptal</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =====================================================================
+    // 0. CAPTCHA, LOGIN & AUTHENTICATION LOGIC
+    // =====================================================================
+    let currentRole = 'doktor'; 
+    let currentCaptcha = '';
+    let accessToken = null;
+    let dataFetchInterval = null;
+
+    function generateRandomString(length) {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        let result = '';
+        for (let i = 0; i < length; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
+    }
+
+    function drawCaptcha() {
+        const canvas = document.getElementById('captchaCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = '#f8f9fa';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        currentCaptcha = generateRandomString(5);
+        
+        for (let i = 0; i < 6; i++) {
+            ctx.strokeStyle = `rgba(${Math.random()*200},${Math.random()*200},${Math.random()*200},0.5)`;
+            ctx.beginPath();
+            ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+            ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+            ctx.stroke();
+        }
+
+        ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        
+        for (let i = 0; i < currentCaptcha.length; i++) {
+            ctx.save();
+            ctx.translate(25 + i * 26, canvas.height / 2 + (Math.random() * 4 - 2)); 
+            const angle = (Math.random() - 0.5) * 0.4;
+            ctx.rotate(angle);
+            ctx.fillStyle = `rgb(${Math.random()*100},${Math.random()*100},${Math.random()*100})`;
+            ctx.fillText(currentCaptcha[i], 0, 0);
+            ctx.restore();
+        }
+        
+        for(let i=0; i<40; i++) {
+            ctx.fillStyle = `rgba(${Math.random()*200},${Math.random()*200},${Math.random()*200},0.4)`;
+            ctx.beginPath();
+            ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, Math.random() * 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    window.addEventListener('load', drawCaptcha);
+
+    function setRole(role) {
+        currentRole = role;
+        document.getElementById('btn-doktor').classList.remove('active');
+        document.getElementById('btn-hasta').classList.remove('active');
+        document.getElementById('btn-' + role).classList.add('active');
+        document.getElementById('error-message').innerText = ""; 
+    }
+
+    document.getElementById("captchaInput").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            attemptLogin();
+        }
+    });
+
+    async function attemptLogin() {
+        const user = document.getElementById('username').value;
+        const pass = document.getElementById('password').value;
+        const captchaInput = document.getElementById('captchaInput').value;
+        const errorDiv = document.getElementById('error-message');
+
+        if (captchaInput !== currentCaptcha) {
+            errorDiv.innerText = "Güvenlik kodu hatalı! Lütfen tekrar deneyin.";
+            drawCaptcha(); 
+            document.getElementById('captchaInput').value = '';
+            return;
+        }
+
+        try {
+            await signIn(user, pass);
+            loadDashboard();
+        } catch (error) {
+            errorDiv.innerText = error.message;
+            drawCaptcha(); 
+            document.getElementById('captchaInput').value = '';
+        }
+    }
+
+    // Supabase Auth: veriler ortak anahtarla değil, kullanıcının kendi oturumuyla okunur.
+    // Hangi hastayı görebileceğini veritabanındaki RLS kuralları belirler (docs/supabase_rls.sql).
+    async function requestSession(grantType, body) {
+        const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grantType}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
+            body: JSON.stringify(body)
+        }).catch(() => { throw new Error("Sunucuya ulaşılamadı."); });
+        if (!response.ok) throw new Error("Hatalı e-posta veya şifre!");
+        const session = await response.json();
+        accessToken = session.access_token;
+        // Oturum süresi dolmadan bir dakika önce yenile
+        setTimeout(() => {
+            requestSession('refresh_token', { refresh_token: session.refresh_token })
+                .catch(() => location.reload());
+        }, Math.max(session.expires_in - 60, 30) * 1000);
+    }
+
+    function signIn(email, password) {
+        return requestSession('password', { email, password });
+    }
+
+    function loadDashboard() {
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('main-app').classList.remove('hidden');
+        
+        if(currentRole === 'hasta') {
+            document.title = "Kardiyak Aritmi Cihazı - Hasta Arayüzü";
+            document.getElementById('dropdown-arrow').classList.add('hidden');
+        } else {
+            document.title = "Kardiyak Aritmi Cihazı - Hekim Arayüzü";
+            document.getElementById('dropdown-arrow').classList.remove('hidden');
+        }
+
+        initializeApp();
+    }
+
+    // =====================================================================
+    // 1. DATA AND SUPABASE CONNECTION
+    // =====================================================================
+    const patients = [
+        { name: "MEHMET YILMAZ", age: 54, gender: "ERKEK", id: 1 },
+        { name: "AYŞE DEMİR", age: 42, gender: "KADIN", id: 2 },
+        { name: "OSMAN ŞEN", age: 61, gender: "ERKEK", id: 3 }
+    ];
+
+    let masterChart = null;
+    let detailChart = null;
+    let liveEkgInterval = null;
+    let isHistoricalEkgMode = false; 
+    
+    let realEkgBuffer = []; 
+    let lastFetchedTime = null;
+    let dynamicBaseline = 1650; 
+    let currentPatientId = 1;
+
+    const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_PUBLISHABLE_KEY';
+
+    async function fetchLatestVitals(patientId) {
+        try {
+            const response = await fetch(`${SUPABASE_URL}/rest/v1/sensor_verileri?hasta_id=eq.${patientId}&order=created_at.desc&limit=1`, {
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${accessToken}`
+                }
+            });
+            const data = await response.json();
+            
+            if (data && data.length > 0) {
+                const latest = data[0];
+
+                if (lastFetchedTime === latest.created_at) return; 
+                lastFetchedTime = latest.created_at;
+
+                const cardValues = document.querySelectorAll('.card-val');
+                cardValues[2].innerText = latest.spo2 || '--';               
+                cardValues[3].innerText = latest.solunum;            
+                cardValues[4].innerText = latest.aritmi_durumu;      
+                cardValues[5].innerText = latest.cilt_iletkenligi;   
+                cardValues[6].innerText = latest.nabiz || '--';              
+
+                // Only push to the live buffer if we are NOT in historical mode
+                if (latest.ekg_raw && !isHistoricalEkgMode) {
+                    const AD8232_GAIN = 1100;
+                    const parsed = latest.ekg_raw.split(',').map(val => {
+                        let rawAdc = Number(val);
+                        let hardware_mV = (rawAdc / 1023) * 3300;
+                        dynamicBaseline = (hardware_mV * 0.005) + (dynamicBaseline * 0.995);
+                        let biological_mV = (hardware_mV - dynamicBaseline) / AD8232_GAIN; 
+                        return biological_mV; 
+                    });
+                    
+                    document.getElementById('card-ekg-val').innerText = parsed[parsed.length - 1].toFixed(2);
+                    
+                    if (realEkgBuffer.length > 1000) realEkgBuffer = []; 
+                    realEkgBuffer.push(...parsed);
+                }
+            }
+        } catch (error) {
+            console.error("Supabase bağlantı hatası:", error);
+            document.querySelectorAll('.card-val')[4].innerText = "BAĞLANTI HATASI";
+        }
+    }
+
+    async function fetchLatestTansiyon(patientId) {
+        try {
+            const response = await fetch(`${SUPABASE_URL}/rest/v1/tansiyon_verileri?hasta_id=eq.${patientId}&order=created_at.desc&limit=1`, {
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${accessToken}`
+                }
+            });
+            if (response.ok) {
+                const data = await response.json();
+                if (data && data.length > 0) {
+                    const latest = data[0];
+                    document.getElementById('card-tansiyon-val').innerText = `${latest.sistolik}/${latest.diastolik}`;
+                } else {
+                    document.getElementById('card-tansiyon-val').innerText = `--/--`;
+                }
+            }
+        } catch (error) {
+            console.error("Tansiyon verisi çekilemedi:", error);
+        }
+    }
+
+    function initializeApp() {
+        const dropdown = document.getElementById('dropdown');
+        patients.forEach((p, i) => {
+            let li = document.createElement('li');
+            li.innerHTML = `${p.name} (${p.age}, ${p.gender})`;
+            li.onclick = () => {
+                currentPatientId = p.id;
+                document.getElementById('display-name').innerText = `HASTA ADI: ${p.name}`;
+                document.getElementById('display-details').innerText = `YAŞI: ${p.age} | CİNSİYET: ${p.gender}`;
+                dropdown.classList.add('hidden');
+                
+                fetchLatestVitals(currentPatientId); 
+                fetchLatestTansiyon(currentPatientId);
+                updateMasterGraph('week'); 
+            };
+            dropdown.appendChild(li);
+        });
+
+        initMasterChart(); 
+        fetchLatestVitals(currentPatientId);
+        fetchLatestTansiyon(currentPatientId);
+        updateMasterGraph('week'); 
+
+        dataFetchInterval = setInterval(() => {
+            fetchLatestVitals(currentPatientId);
+        }, 1000);
+    }
+
+    function toggleDropdown() { 
+        if (currentRole === 'hasta') return; 
+        document.getElementById('dropdown').classList.toggle('hidden'); 
+    }
+
+    // =====================================================================
+    // UI VIEW TOGGLES (GRAPH vs TABLE)
+    // =====================================================================
+    function switchMainView(viewType) {
+        document.getElementById('btn-view-graph').classList.remove('active');
+        document.getElementById('btn-view-table').classList.remove('active');
+        
+        if (viewType === 'graph') {
+            document.getElementById('btn-view-graph').classList.add('active');
+            document.getElementById('master-graph-wrapper').classList.remove('hidden');
+            document.getElementById('master-table-wrapper').classList.add('hidden');
+            document.getElementById('graph-only-controls').classList.remove('hidden');
+        } else {
+            document.getElementById('btn-view-table').classList.add('active');
+            document.getElementById('master-table-wrapper').classList.remove('hidden');
+            document.getElementById('master-graph-wrapper').classList.add('hidden');
+            document.getElementById('graph-only-controls').classList.add('hidden');
+        }
+    }
+
+    // =====================================================================
+    // TANSİYON EKLEME FONKSİYONLARI 
+    // =====================================================================
+    function openTansiyonModal(event) {
+        event.stopPropagation();
+        document.getElementById('tansiyonModal').classList.remove('hidden');
+    }
+
+    function closeTansiyonModal() {
+        document.getElementById('tansiyonModal').classList.add('hidden');
+    }
+
+    async function saveTansiyon() {
+        const sistolikVal = document.getElementById('sistolikInput').value;
+        const diastolikVal = document.getElementById('diastolikInput').value;
+
+        if (!sistolikVal || !diastolikVal) {
+            alert("Lütfen her iki değeri de giriniz.");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${SUPABASE_URL}/rest/v1/tansiyon_verileri`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Prefer': 'return=minimal'
+                },
+                body: JSON.stringify({ hasta_id: currentPatientId, sistolik: parseInt(sistolikVal), diastolik: parseInt(diastolikVal) })
+            });
+
+            if (response.ok) {
+                alert("Tansiyon başarıyla kaydedildi!");
+                closeTansiyonModal();
+                document.getElementById('sistolikInput').value = '';
+                document.getElementById('diastolikInput').value = '';
+                document.getElementById('card-tansiyon-val').innerText = `${sistolikVal}/${diastolikVal}`;
+                const activeBtn = document.querySelector('#master-time-filters .active').id.split('-')[1];
+                updateMasterGraph(activeBtn); // This will update BOTH chart and table
+            }
+        } catch (error) {
+            console.error("Hata oluştu:", error);
+            alert("Bağlantı hatası yaşandı!");
+        }
+    }
+
+    // =====================================================================
+    // DYNAMIC MASTER GRAPH & TABLE LOGIC (1-MINUTE REAL POINT FILTER)
+    // =====================================================================
+    function initMasterChart() {
+        const ctx = document.getElementById('masterChart').getContext('2d');
+        masterChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], // Starts dynamic and empty
+                datasets: [
+                    { label: 'Sistolik', data: [], borderColor: 'rgba(255, 99, 132, 1)', backgroundColor: 'rgba(255, 99, 132, 1)', yAxisID: 'yTansiyon', tension: 0.3, spanGaps: true, showLine: true, pointRadius: 4 },
+                    { label: 'Diyastolik', data: [], borderColor: 'rgba(255, 99, 132, 0.6)', backgroundColor: 'rgba(255, 99, 132, 0.6)', borderDash: [5, 5], yAxisID: 'yTansiyon', tension: 0.3, spanGaps: true, showLine: true, pointRadius: 4 },
+                    { label: 'SpO2 (%)', data: [], borderColor: 'rgba(0, 188, 212, 1)', backgroundColor: 'rgba(0, 188, 212, 1)', yAxisID: 'ySpO2', tension: 0.3, spanGaps: true, showLine: true, pointRadius: 3 },
+                    { label: 'Solunum (Nefes/dk)', data: [], borderColor: 'rgba(76, 175, 80, 1)', backgroundColor: 'rgba(76, 175, 80, 1)', yAxisID: 'ySolunum', tension: 0.3, spanGaps: true, showLine: true, pointRadius: 3 },
+                    { label: 'GSR (μS)', data: [], borderColor: 'rgba(255, 152, 0, 1)', backgroundColor: 'rgba(255, 152, 0, 1)', yAxisID: 'yGsr', tension: 0.3, spanGaps: true, showLine: true, pointRadius: 3 },
+                    { label: 'Nabız (BPM)', data: [], borderColor: 'rgba(156, 39, 176, 1)', backgroundColor: 'rgba(156, 39, 176, 1)', yAxisID: 'yNabiz', tension: 0.3, spanGaps: true, showLine: true, pointRadius: 3 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, 
+                scales: {
+                    yTansiyon: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'mmHg', color: 'rgba(255, 99, 132, 1)' } },
+                    ySpO2: { type: 'linear', display: true, position: 'right', min: 0, max: 100, title: { display: true, text: '%', color: 'rgba(0, 188, 212, 1)' }, grid: { drawOnChartArea: false } },
+                    ySolunum: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Nefes/dk', color: 'rgba(76, 175, 80, 1)' }, grid: { drawOnChartArea: false } },
+                    yGsr: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'μS', color: 'rgba(255, 152, 0, 1)' }, grid: { drawOnChartArea: false } },
+                    yNabiz: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'BPM', color: 'rgba(156, 39, 176, 1)' }, grid: { drawOnChartArea: false } },
+                    x: { ticks: { autoSkip: true, maxTicksLimit: 7, maxRotation: 0 } }
+                },
+                plugins: { legend: { position: 'top' } }
+            }
+        });
+    }
+
+    async function updateMasterGraph(timeframe) {
+        document.querySelectorAll('#master-time-filters .filter-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('mbtn-' + timeframe).classList.add('active');
+
+        let hours = 24;
+        if (timeframe === 'week') hours = 168;
+        if (timeframe === 'month') hours = 720;
+
+        const now = new Date();
+        const startTime = new Date(now.getTime() - (hours * 60 * 60 * 1000));
+
+        const labels = [], spo2Data = [], solunumData = [], ciltData = [], nabizData = [], sistolikData = [], diastolikData = [];
+        let tableHTML = ""; // String to build the Table View
+
+        try {
+            // Using the 1-Minute RPC Function
+            const sensorRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_sensor_trend_1min`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` },
+                body: JSON.stringify({ p_hasta_id: currentPatientId, p_hours: hours })
+            });
+            let sensorData = [];
+            if (sensorRes.ok) sensorData = await sensorRes.json();
+
+            const tansiyonRes = await fetch(`${SUPABASE_URL}/rest/v1/tansiyon_verileri?hasta_id=eq.${currentPatientId}&created_at=gte.${startTime.toISOString()}`, {
+                headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+            });
+            let tansiyonData = [];
+            if (tansiyonRes.ok) tansiyonData = await tansiyonRes.json();
+
+            // Unified Timeline construction based precisely on data availability
+            let timeMap = new Map(); 
+            sensorData.forEach((row) => { timeMap.set(new Date(row.time_bucket).getTime(), { sensor: row, tansiyon: null }); });
+            tansiyonData.forEach(t => {
+                let dateObj = new Date(t.created_at);
+                dateObj.setSeconds(0, 0); // Exact minute matching
+                let timeKey = dateObj.getTime();
+                if (timeMap.has(timeKey)) timeMap.get(timeKey).tansiyon = t;
+                else timeMap.set(timeKey, { sensor: null, tansiyon: t }); 
+            });
+
+            // Sort chronologically
+            let sortedTimes = Array.from(timeMap.keys()).sort((a, b) => a - b);
+
+            sortedTimes.forEach(t => {
+                let date = new Date(t);
+                let datePart = date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+                let timePart = date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute:'2-digit' });
+                let tsLabel = timeframe === 'day' ? timePart : `${datePart} ${timePart}`;
+                
+                labels.push(tsLabel);
+                
+                let entry = timeMap.get(t);
+                
+                // Hardware Vitals
+                let spo2Val = entry.sensor && entry.sensor.avg_spo2 !== null ? entry.sensor.avg_spo2 : null;
+                let solunumVal = entry.sensor && entry.sensor.avg_solunum !== null ? entry.sensor.avg_solunum : null;
+                let ciltVal = entry.sensor && entry.sensor.avg_cilt !== null ? entry.sensor.avg_cilt : null;
+                let nabizVal = entry.sensor && entry.sensor.avg_nabiz !== null ? entry.sensor.avg_nabiz : null;
+                
+                spo2Data.push(spo2Val);
+                solunumData.push(solunumVal);
+                ciltData.push(ciltVal);
+                nabizData.push(nabizVal);
+
+                // Manual Vitals
+                let sysVal = entry.tansiyon ? entry.tansiyon.sistolik : null;
+                let diaVal = entry.tansiyon ? entry.tansiyon.diastolik : null;
+                
+                sistolikData.push(sysVal);
+                diastolikData.push(diaVal);
+
+                // --- Build HTML Table Row (Prepend to show newest at the top) ---
+                let tblTansiyon = entry.tansiyon ? `<b>${sysVal}/${diaVal}</b>` : `<span style="color:#aaa;">-</span>`;
+                let tblSpo2 = spo2Val !== null ? `<b>${spo2Val}</b>` : `<span style="color:#aaa;">-</span>`;
+                let tblSolunum = solunumVal !== null ? `<b>${solunumVal}</b>` : `<span style="color:#aaa;">-</span>`;
+                let tblCilt = ciltVal !== null ? `<b>${ciltVal}</b>` : `<span style="color:#aaa;">-</span>`;
+                let tblNabiz = nabizVal !== null ? `<b>${nabizVal}</b>` : `<span style="color:#aaa;">-</span>`;
+
+                tableHTML = `
+                    <tr>
+                        <td style="font-weight: 500;">${datePart} ${timePart}</td>
+                        <td class="col-tansiyon">${tblTansiyon}</td>
+                        <td class="col-spo2">${tblSpo2}</td>
+                        <td class="col-solunum">${tblSolunum}</td>
+                        <td class="col-cilt">${tblCilt}</td>
+                        <td class="col-nabiz">${tblNabiz}</td>
+                    </tr>
+                ` + tableHTML;
+            });
+
+            // Final Update Payload for Chart
+            masterChart.data.labels = labels;
+            masterChart.data.datasets[0].data = sistolikData;
+            masterChart.data.datasets[1].data = diastolikData;
+            masterChart.data.datasets[2].data = spo2Data;
+            masterChart.data.datasets[3].data = solunumData;
+            masterChart.data.datasets[4].data = ciltData;
+            masterChart.data.datasets[5].data = nabizData;
+            masterChart.update();
+
+            // Final Update Payload for Table
+            if (tableHTML === "") {
+                tableHTML = `<tr><td colspan="6" style="text-align: center; color: #666; padding: 20px;">Bu zaman diliminde veri bulunamadı.</td></tr>`;
+            }
+            document.getElementById('master-table-body').innerHTML = tableHTML;
+            
+            // Re-apply column visibility in case checkboxes were unchecked
+            applyTableColumnVisibility();
+
+        } catch (err) {
+            console.error("Master graph failed:", err);
+        }
+    }
+
+    // Toggle specific sensors on/off for BOTH Graph and Table
+    function toggleMasterDataset(sensorType, isChecked) {
+        // 1. Update Graph
+        if (sensorType === 'TANSİYON') { masterChart.setDatasetVisibility(0, isChecked); masterChart.setDatasetVisibility(1, isChecked); masterChart.options.scales.yTansiyon.display = isChecked;
+        } else if (sensorType === 'SPO2') { masterChart.setDatasetVisibility(2, isChecked); masterChart.options.scales.ySpO2.display = isChecked;
+        } else if (sensorType === 'SOLUNUM') { masterChart.setDatasetVisibility(3, isChecked); masterChart.options.scales.ySolunum.display = isChecked;
+        } else if (sensorType === 'CILT') { masterChart.setDatasetVisibility(4, isChecked); masterChart.options.scales.yGsr.display = isChecked;
+        } else if (sensorType === 'NABIZ') { masterChart.setDatasetVisibility(5, isChecked); masterChart.options.scales.yNabiz.display = isChecked; }
+        masterChart.update();
+
+        // 2. Update Table Columns
+        toggleTableColumn(sensorType, isChecked);
+    }
+
+    // Helper functions for Table Column Visibility
+    function applyTableColumnVisibility() {
+        toggleTableColumn('TANSİYON', document.getElementById('chk-tansiyon').checked);
+        toggleTableColumn('SPO2', document.getElementById('chk-spo2').checked);
+        toggleTableColumn('SOLUNUM', document.getElementById('chk-solunum').checked);
+        toggleTableColumn('CILT', document.getElementById('chk-cilt').checked);
+        toggleTableColumn('NABIZ', document.getElementById('chk-nabiz').checked);
+    }
+
+    function toggleTableColumn(sensorType, isVisible) {
+        const displayStyle = isVisible ? '' : 'none';
+        let colClass = '';
+        if (sensorType === 'TANSİYON') colClass = 'col-tansiyon';
+        else if (sensorType === 'SPO2') colClass = 'col-spo2';
+        else if (sensorType === 'SOLUNUM') colClass = 'col-solunum';
+        else if (sensorType === 'CILT') colClass = 'col-cilt';
+        else if (sensorType === 'NABIZ') colClass = 'col-nabiz';
+        
+        document.querySelectorAll('.' + colClass).forEach(el => el.style.display = displayStyle);
+    }
+
+    // Interactive Gap and Interpolation controllers
+    function toggleInterpolation(isChecked) { if (masterChart) { masterChart.data.datasets.forEach(dataset => { dataset.showLine = isChecked; }); masterChart.update(); } }
+    function toggleSpanGaps(isChecked) { if (masterChart) { masterChart.data.datasets.forEach(dataset => { dataset.spanGaps = isChecked; }); masterChart.update(); } }
+
+    function openDetail(title) {
+        // ONLY EKG CAN OPEN DETAILS NOW
+        if (title !== 'EKG') return; 
+
+        document.getElementById('dashboard-view').classList.add('hidden');
+        document.getElementById('detail-view').classList.remove('hidden');
+        document.getElementById('detail-title').innerText = title + " Detayı";
+        
+        document.getElementById('graph-ui').classList.remove('hidden');
+        document.getElementById('default-ui').classList.add('hidden');
+        document.getElementById('ekg-x-label').classList.remove('hidden');
+        
+        document.getElementById('ekg-controls').classList.remove('hidden');
+        
+        populateEkgHistoryDropdown();
+        switchToLiveEkg(); 
+    }
+
+    function goBack() {
+        if (liveEkgInterval) { clearInterval(liveEkgInterval); liveEkgInterval = null; }
+        realEkgBuffer = []; 
+        isHistoricalEkgMode = false;
+        document.getElementById('detail-view').classList.add('hidden');
+        document.getElementById('dashboard-view').classList.remove('hidden');
+    }
+
+    // =====================================================================
+    // 2. EKG DUAL-MODE ENGINE (LIVE & FULL-MINUTE HISTORICAL)
+    // =====================================================================
+    
+    async function populateEkgHistoryDropdown() {
+        const dropdown = document.getElementById('ekg-history-dropdown');
+        dropdown.innerHTML = '<option value="">Geçmiş Bir Kayıt Seçin...</option>';
+        
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/sensor_verileri?hasta_id=eq.${currentPatientId}&ekg_raw=not.is.null&select=created_at&order=created_at.desc&limit=1000`, {
+                headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+            });
+            
+            if (res.ok) {
+                const data = await res.json();
+                
+                let uniqueMinutes = new Map();
+                
+                data.forEach(record => {
+                    let date = new Date(record.created_at);
+                    date.setSeconds(0, 0); 
+                    let minuteKey = date.getTime();
+                    
+                    if (!uniqueMinutes.has(minuteKey)) {
+                        let label = `${date.toLocaleDateString('tr-TR')} - ${date.toLocaleTimeString('tr-TR', {hour: '2-digit', minute:'2-digit'})}`;
+                        uniqueMinutes.set(minuteKey, { label: label, iso: date.toISOString() });
+                    }
+                });
+                
+                uniqueMinutes.forEach((value, key) => {
+                    let option = document.createElement('option');
+                    option.value = value.iso; 
+                    option.innerText = value.label + " (1 Dakikalık Tam Blok)";
+                    dropdown.appendChild(option);
+                });
+            }
+        } catch (error) {
+            console.error("Failed to load EKG history list.", error);
+        }
+    }
+
+    function switchToLiveEkg() {
+        isHistoricalEkgMode = false;
+        document.getElementById('btn-live-ekg').classList.add('active');
+        document.getElementById('ekg-history-dropdown').value = ""; 
+        initEkgChart(true); 
+    }
+
+    async function loadHistoricalEkg(startTimeIso) {
+        if (!startTimeIso) return;
+        
+        isHistoricalEkgMode = true;
+        document.getElementById('btn-live-ekg').classList.remove('active');
+        
+        if (liveEkgInterval) { clearInterval(liveEkgInterval); liveEkgInterval = null; }
+
+        try {
+            let start = new Date(startTimeIso);
+            let end = new Date(start.getTime() + 60000); 
+            
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/sensor_verileri?hasta_id=eq.${currentPatientId}&created_at=gte.${start.toISOString()}&created_at=lt.${end.toISOString()}&ekg_raw=not.is.null&select=ekg_raw&order=created_at.asc`, {
+                headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+            });
+            
+            if (res.ok) {
+                const data = await res.json();
+                if (data.length > 0) {
+                    const AD8232_GAIN = 1100;
+                    let baseline = 1650;
+                    
+                    let fullString = data.map(row => row.ekg_raw).join(',');
+                    
+                    const parsedArray = fullString.split(',').filter(v => v.trim() !== '').map(val => {
+                        let rawAdc = Number(val);
+                        let hardware_mV = (rawAdc / 1023) * 3300;
+                        baseline = (hardware_mV * 0.005) + (baseline * 0.995);
+                        return (hardware_mV - baseline) / AD8232_GAIN; 
+                    });
+                    
+                    initEkgChart(false, parsedArray);
+                } else {
+                    alert("Bu zaman diliminde veri bulunamadı.");
+                }
+            }
+        } catch (error) {
+            console.error("Failed to load 1-minute EKG window.", error);
+            alert("Kayıt yüklenemedi.");
+        }
+    }
+
+    function initEkgChart(isLive, staticDataArray = null) {
+        const ctx = document.getElementById('detailChart').getContext('2d');
+        if (detailChart) detailChart.destroy();
+        
+        document.getElementById('chart-wrapper').classList.add('ekg-bg');
+        
+        const innerWrapper = document.getElementById('canvas-inner-wrapper');
+
+        let datasetLength = isLive ? 600 : staticDataArray.length;
+        let initialData = isLive ? new Array(600).fill(0) : staticDataArray;
+
+        if (isLive) {
+            innerWrapper.style.width = '100%';
+        } else {
+            innerWrapper.style.width = (datasetLength * 1.5) + 'px';
+        }
+
+        detailChart = new Chart(ctx, {
+            type: 'line',
+            data: { 
+                labels: new Array(datasetLength).fill(''), 
+                datasets: [{ 
+                    label: isLive ? 'Gerçek Zamanlı EKG Sinyali' : 'Geçmiş EKG Kaydı (1 Dakikalık Çekim)', 
+                    data: initialData, 
+                    borderColor: isLive ? '#1d1d1f' : '#0056b3', 
+                    borderWidth: 2, 
+                    tension: 0.1, 
+                    pointRadius: 0 
+                }] 
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false, 
+                animation: false,
+                layout: { padding: 0 },
+                scales: { 
+                    y: { 
+                        min: -2, max: 2, display: true, title: { display: true, text: "Gerilim (mV)" }, 
+                        grid: { 
+                            display: true, drawTicks: false,
+                            color: (ctx) => ctx.tick.value === 0 ? 'rgba(0, 0, 0, 0.3)' : 'transparent',
+                            lineWidth: (ctx) => ctx.tick.value === 0 ? 2 : 0
+                        },
+                        ticks: { stepSize: 0.5, callback: function(value) { return value === 0 ? '0.0 ➔' : value.toFixed(1); } }
+                    }, 
+                    x: { display: false } 
+                }, 
+                plugins: { legend: { display: true, position: 'top' } } 
+            }
+        });
+
+        if (isLive) {
+            realEkgBuffer = []; 
+            let fractionalPoints = 0;
+
+            liveEkgInterval = setInterval(() => {
+                if (realEkgBuffer.length === 0) return; 
+                
+                let drainRate = realEkgBuffer.length / 45; 
+                fractionalPoints += drainRate;
+                let pointsToProcess = Math.floor(fractionalPoints);
+                fractionalPoints -= pointsToProcess;
+
+                if (pointsToProcess === 0 && realEkgBuffer.length > 5) {
+                    pointsToProcess = 1;
+                    fractionalPoints = 0;
+                }
+
+                for(let i = 0; i < pointsToProcess; i++) {
+                    if (realEkgBuffer.length > 0) {
+                        detailChart.data.datasets[0].data.push(realEkgBuffer.shift());
+                        detailChart.data.datasets[0].data.shift();
+                    }
+                }
+                
+                if (pointsToProcess > 0) {
+                    detailChart.update('none'); 
+                }
+            }, 20); 
+        }
+    }
+
+</script>
+
+</body>
+</html>
